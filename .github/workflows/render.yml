@@ -1,0 +1,57 @@
+name: Render Animasi 9x16
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip uploaded project ZIP (if present)
+        run: |
+          for f in *.zip; do
+            [ -f "$f" ] && unzip -o "$f"
+          done
+          ls -la
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install system deps for Chromium & FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+
+      - name: Verify physics & collisions
+        run: |
+          python3 tools/collision_check.py
+
+      - name: Install npm dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Ensure Remotion browser
+        run: npx remotion browser ensure
+
+      - name: Render Episode (1080x1920 30fps, SWANGLE, concurrency=1)
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Episode out/orang_yang_menggantikan_aku.mp4 \
+            --concurrency=1 \
+            --gl=swangle \
+            --timeout=180000
+
+      - name: Upload rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: orang-yang-menggantikan-aku-mp4
+          path: out/orang_yang_menggantikan_aku.mp4
+          retention-days: 14
